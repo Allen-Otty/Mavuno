@@ -174,18 +174,18 @@ function shell() {
   <div class="banner"><b>Fresh from local farms</b>Order straight from the farmer. Pay on delivery.</div>
   <div class="chips" id="chips"></div><h3>Fresh produce</h3><div class="grid" id="grid"></div><h3>Farms near you</h3><div id="list"></div></section>
   <section id="v-map" hidden><div id="map"></div></section>
-  <section id="v-chat" hidden></section><section id="v-orders" hidden></section><section id="v-farm" hidden></section>
-  <nav>${n("home", "🏠", "Home")}${n("map", "📍", "Map")}${n("chat", "💬", "Chats")}${n("orders", "📊", "Dashboard")}${fm ? n("farm", "🌱", "My farm") : ""}</nav><div id="sheet" hidden></div>`;
+  <section id="v-chat" hidden></section><section id="v-orders" hidden></section><section id="v-farm" hidden></section><section id="v-rec" hidden></section>
+  <nav>${n("home", "🏠", "Home")}${n("map", "📍", "Map")}${n("chat", "💬", "Chats")}${n("orders", "📊", "Dashboard")}${fm ? n("farm", "🌱", "My farm") + n("rec", "📒", "Records") : ""}</nav><div id="sheet" hidden></div>`;
   document.body.style.background = ""; show("home"); initMap().then(loadFarms).catch(x => toast("Map failed to load: " + x.message)); hideSplash();
 }
 function show(v) {
   S.v = v; stopChat();
-  S.chat = null; ["home", "map", "orders", "farm", "chat"].forEach(k => { const e = $("#v-" + k); if (e) e.hidden = k !== v; });
+  S.chat = null; ["home", "map", "orders", "farm", "rec", "chat"].forEach(k => { const e = $("#v-" + k); if (e) e.hidden = k !== v; });
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
   if (v === "map" && M) M.fix();
 }
 const nav = guard(async v => { show(v); if (v === "map" || v === "home") await loadFarms(); if (v === "orders") await loadOrders();
-  if (v === "chat") await loadChats(); if (v === "farm") await farmView(); });
+  if (v === "chat") await loadChats(); if (v === "farm") await farmView(); if (v === "rec") await recView(); });
 
 // ---- Farms on the map
 async function loadFarms() {
@@ -376,6 +376,59 @@ const F = {
     toast("Produce added."); await farmView();
   }
 };
+// ---- Farmer: farm records (needs migration 007 applied in Supabase)
+S.rt = "harvest";
+const today = () => new Date().toISOString().slice(0, 10);
+const kes = n => "KES " + Number(n || 0).toLocaleString("en-KE");
+const o1 = a => a.map(x => `<option>${x}</option>`).join("");
+const o2 = a => a.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("");
+const CAT = ["Vegetables", "Fruits", "Grains", "Dairy", "Eggs and poultry", "Meat", "Other"], UNITS = ["kg", "bunch", "crate", "litre", "piece", "tray", "bag"];
+const SP = [["poultry", "Poultry"], ["dairy_cattle", "Dairy cattle"], ["beef_cattle", "Beef cattle"], ["goats", "Goats"], ["sheep", "Sheep"], ["pigs", "Pigs"], ["rabbits", "Rabbits"], ["bees", "Bees"], ["other", "Other"]];
+const AC = [["planting", "Planting"], ["fertiliser", "Fertiliser"], ["spraying", "Spraying"], ["irrigation", "Irrigation"], ["weeding", "Weeding"], ["pruning", "Pruning"], ["harvesting", "Harvesting"], ["feeding", "Feeding"], ["vaccination", "Vaccination"], ["treatment", "Treatment"], ["maintenance", "Maintenance"], ["training", "Training"], ["officer_visit", "Officer visit"], ["other", "Other"]];
+const EV = [["birth", "Birth"], ["death", "Death"], ["sale", "Sale"], ["feeding", "Feeding"], ["vaccination", "Vaccination"], ["treatment", "Treatment"], ["breeding", "Breeding"], ["eggs", "Eggs collected"], ["milk", "Milk (litres)"], ["weight", "Weight"], ["other", "Other"]];
+const MC = ["Seeds", "Fertilisers", "Pesticides", "Animal feed", "Veterinary", "Labour", "Transport", "Equipment", "Irrigation", "Crop sales", "Livestock sales", "Milk", "Eggs", "Honey", "Other"];
+const num = v => v === "" || v == null ? null : parseFloat(v);
+const recView = guard(async () => {
+  const el = $("#v-rec");
+  if (!S.farm) S.farm = ok(await sb.from("farms").select("*").eq("owner_id", S.u.id).limit(1).maybeSingle());
+  if (!S.farm) { el.innerHTML = `<h3>Records</h3><p class="mut">Set up your farm first in the My farm tab.</p>`; return; }
+  const id = S.farm.id, q = t => sb.from(t).select("*").eq("farm_id", id), T = [["harvest", "Harvest"], ["diary", "Diary"], ["money", "Money"], ["livestock", "Livestock"]];
+  let b = "";
+  if (S.rt === "harvest") {
+    const hs = ok(await q("harvests").order("harvest_date", { ascending: false }).limit(50)); S.hv = Object.fromEntries(hs.map(h => [h.id, h]));
+    b = `<form data-f="hv"><input name="crop" placeholder="Crop (e.g. Kale)" required><div class="row"><input name="qty" type="number" min="0" step="any" placeholder="Quantity" required><select name="unit">${o1(UNITS)}</select></div>
+    <div class="row"><select name="grade"><option value="">Grade</option><option>A</option><option>B</option><option>C</option></select><input name="store" placeholder="Storage place"></div><button class="btn" style="width:100%">Save harvest</button></form>
+    <h3>Stock</h3>${hs.map(h => `<div class="card"><b>${esc(h.crop)}</b> <span class="tag">${esc(h.remaining)} ${esc(h.unit)} left</span><div class="mut small">Harvested ${esc(h.harvest_date)} · ${esc(h.qty)} ${esc(h.unit)}${h.grade ? " · grade " + esc(h.grade) : ""}</div>
+    ${h.product_id ? `<span class="tag">Listed on marketplace</span>` : h.remaining > 0 ? `<form data-f="list" data-id="${h.id}" class="row"><select name="category">${o1(CAT)}</select><input name="price" type="number" min="0" step="any" placeholder="Price / ${esc(h.unit)}" required><button class="alt">List</button></form>` : `<span class="tag">Sold out</span>`}</div>`).join("") || `<p class="mut">No harvests recorded yet.</p>`}`;
+  } else if (S.rt === "diary") {
+    const as = ok(await q("farm_activities").order("activity_date", { ascending: false }).limit(50));
+    b = `<form data-f="dy"><div class="row"><select name="category">${o2(AC)}</select><input name="date" type="date" value="${today()}" required></div><input name="description" placeholder="What did you do?"><input name="cost" type="number" min="0" step="any" placeholder="Cost (KES), optional"><button class="btn" style="width:100%">Add entry</button></form>
+    <h3>Diary</h3>${as.map(a => `<div class="card"><b>${esc(AC.find(x => x[0] === a.category)?.[1] || a.category)}</b> <span class="mut small">${esc(a.activity_date)}</span><div class="small">${esc(a.description || "")}${a.cost > 0 ? " · " + kes(a.cost) : ""}</div></div>`).join("") || `<p class="mut">No entries yet.</p>`}`;
+  } else if (S.rt === "money") {
+    const ts = ok(await q("farm_transactions").order("tx_date", { ascending: false }).limit(100)), sum = k => ts.filter(t => t.kind === k).reduce((s, t) => s + Number(t.amount), 0);
+    b = `<div class="row"><div class="card"><small>Income</small><b>${kes(sum("income"))}</b></div><div class="card"><small>Expenses</small><b>${kes(sum("expense"))}</b></div><div class="card"><small>Profit</small><b>${kes(sum("income") - sum("expense"))}</b></div></div>
+    <form data-f="tx"><div class="row"><select name="kind"><option value="income">Income</option><option value="expense">Expense</option></select><select name="category">${o1(MC)}</select></div><div class="row"><input name="amount" type="number" min="0" step="any" placeholder="Amount (KES)" required><input name="date" type="date" value="${today()}" required></div><input name="description" placeholder="Note, optional"><button class="btn" style="width:100%">Add</button></form>
+    <h3>Transactions</h3>${ts.map(t => `<div class="card"><b>${esc(t.category)}</b> <span class="tag">${t.kind === "income" ? "+" : "−"} ${kes(t.amount)}</span><div class="mut small">${esc(t.tx_date)} ${esc(t.description || "")}</div></div>`).join("") || `<p class="mut">No transactions yet.</p>`}`;
+  } else {
+    const gs = ok(await q("livestock_groups").order("created_at", { ascending: false }));
+    b = `<form data-f="lg"><div class="row"><select name="species">${o2(SP)}</select><input name="label" placeholder="Name (e.g. Layers)" required></div><div class="row"><input name="breed" placeholder="Breed"><input name="count" type="number" min="0" placeholder="Number" required></div><button class="btn" style="width:100%">Add group</button></form>
+    ${gs.length ? `<h3>Record an event</h3><form data-f="le"><select name="group">${gs.map(g => `<option value="${g.id}">${esc(g.label)}</option>`).join("")}</select><div class="row"><select name="type">${o2(EV)}</select><input name="date" type="date" value="${today()}" required></div><input name="qty" type="number" step="any" placeholder="Quantity, optional"><button class="btn" style="width:100%">Save event</button></form>` : ""}
+    <h3>Your animals</h3>${gs.map(g => `<div class="card"><b>${esc(g.label)}</b> <span class="tag">${esc(g.head_count)}</span><div class="mut small">${esc(SP.find(x => x[0] === g.species)?.[1] || g.species)}${g.breed ? " · " + esc(g.breed) : ""}</div></div>`).join("") || `<p class="mut">No animals recorded yet.</p>`}`;
+  }
+  el.innerHTML = `<h3>Farm records</h3><div class="chips">${T.map(([k, l]) => `<a href="#" class="${S.rt === k ? "on" : ""}" data-a="rtab" data-t="${k}">${l}</a>`).join("")}</div>${b}`;
+});
+Object.assign(A, { rtab: d => { S.rt = d.t; return recView(); } });
+const saved = (m, tab) => { toast(m); return recView(); };
+Object.assign(F, {
+  hv: async fd => { ok(await sb.from("harvests").insert({ farm_id: S.farm.id, crop: fd.get("crop").trim(), qty: num(fd.get("qty")), unit: fd.get("unit"), grade: fd.get("grade") || null, storage_location: fd.get("store").trim() || null })); await saved("Harvest saved."); },
+  list: async (fd, f) => { const h = S.hv[f.dataset.id]; if (!h) throw new Error("Harvest not found. Reload and try again.");
+    const p = ok(await sb.from("products").insert({ farm_id: S.farm.id, name: h.crop, category: fd.get("category"), unit: h.unit, price: num(fd.get("price")), quantity_available: h.remaining }).select("id").single());
+    ok(await sb.from("harvests").update({ product_id: p.id }).eq("id", h.id)); await saved("Listed on the marketplace."); },
+  dy: async fd => { ok(await sb.from("farm_activities").insert({ farm_id: S.farm.id, category: fd.get("category"), activity_date: fd.get("date"), description: fd.get("description").trim() || null, cost: num(fd.get("cost")) || 0 })); await saved("Entry added."); },
+  tx: async fd => { ok(await sb.from("farm_transactions").insert({ farm_id: S.farm.id, kind: fd.get("kind"), category: fd.get("category"), amount: num(fd.get("amount")), tx_date: fd.get("date"), description: fd.get("description").trim() || null })); await saved("Saved."); },
+  lg: async fd => { ok(await sb.from("livestock_groups").insert({ farm_id: S.farm.id, species: fd.get("species"), label: fd.get("label").trim(), breed: fd.get("breed").trim() || null, head_count: parseInt(fd.get("count"), 10) })); await saved("Group added."); },
+  le: async fd => { ok(await sb.from("livestock_events").insert({ farm_id: S.farm.id, group_id: fd.get("group"), event_type: fd.get("type"), event_date: fd.get("date"), quantity: num(fd.get("qty")) })); await saved("Event saved."); }
+});
 document.addEventListener("focusout", e => { if (["email", "password", "confirm"].includes(e.target.name) && e.target.closest("form[data-f=in],form[data-f=up]")) check(e.target); });
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector("button:not([type=button])");
