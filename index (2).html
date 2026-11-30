@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05352c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Mavuno – Farm to plate, Kenya</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--bg:#f6f8f3;--card:#fff;--ink:#16221a;--mut:#6b7a6e;--g:#3c8c2a;--g2:#e8f3e1;--line:#e3e9dd;--grad:linear-gradient(135deg,#7bb83a,#2f7d1f);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+i{font-style:normal;color:#d7f27a}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 16px 16px;background:var(--grad);color:#fff;border-radius:0 0 24px 24px}
+header b{font-size:22px}header a{color:#fff;font-weight:600}
+section{padding:12px 14px;max-width:760px;margin:auto}h3{margin:16px 0 6px}
+input,select,textarea{width:100%;padding:12px 14px;margin:5px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit}
+input.bad{border-color:#b3261e}.err{display:block;color:#b3261e;font-size:12px}
+.btn,button{background:var(--grad);color:#fff;border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}button.alt{background:var(--g2);color:var(--g)}button.bad{background:#b3261e}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.mut{color:var(--mut)}.small{font-size:13px}.c{text-align:center}
+.tag{display:inline-block;background:var(--g2);color:var(--g);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700}
+.banner{background:var(--grad);color:#fff;border-radius:20px;padding:18px;margin:10px 0}.banner b{font-size:19px;display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
+.chip{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;white-space:nowrap;padding:8px 14px;font-weight:600}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;cursor:pointer}
+.pc img,.pc .em{width:100%;height:92px;object-fit:cover;border-radius:12px;background:var(--g2);display:flex;align-items:center;justify-content:center;font-size:40px}
+.pp{color:var(--g);font-weight:800;margin-top:4px}.pp span{font-weight:400;color:var(--mut);font-size:12px}
+#map{height:calc(100vh - 200px);min-height:300px;border-radius:18px;background:var(--g2)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;color:var(--mut);text-decoration:none;font-weight:600;font-size:12px}nav a span{font-size:20px}nav a.on{color:var(--g)}
+.hero{background:var(--grad);color:#fff;padding:calc(env(safe-area-inset-top) + 40px) 22px 34px;border-radius:0 0 30px 30px}.hero b{font-size:36px;display:block}
+.auth{max-width:420px;margin:0 auto;padding:18px 20px}.auth h2{margin:6px 0}
+.splash{position:fixed;inset:0;background:var(--grad);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;transition:opacity .5s}.splash.off{opacity:0}.splash b{font-size:46px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:9}
+#sheet[hidden],[hidden]{display:none!important}
+#sheet>div{background:var(--bg);width:100%;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:14px;max-width:760px;margin:auto}
+#toast{position:fixed;left:12px;right:12px;bottom:84px;background:#222;color:#fff;padding:12px;border-radius:14px;z-index:60;text-align:center}
+#pick{background:#fff3cd;color:#664d03;padding:10px 14px;text-align:center;font-weight:600}
+.msgs{max-height:220px;overflow:auto;margin:8px 0}.m{padding:6px 10px;border-radius:14px;margin:3px 0;max-width:80%;background:var(--g2)}.m.me{margin-left:auto;background:var(--g);color:#fff}
+img.ph{width:54px;height:54px;object-fit:cover;border-radius:12px}.pr{display:flex;gap:10px;align-items:center;margin:8px 0}.pr>div{flex:1}.pr input{width:72px}
+
+.abg{position:fixed;inset:0;z-index:-1;background:linear-gradient(118deg,transparent 36%,rgba(232,170,60,.6) 36.4%,transparent 37.6%),linear-gradient(123deg,transparent 45%,rgba(255,214,90,.4) 45.3%,transparent 46.4%),linear-gradient(112deg,transparent 56%,rgba(190,120,30,.35) 56.5%,transparent 58%),radial-gradient(90% 70% at 8% 12%,rgba(176,112,24,.55),transparent 60%),radial-gradient(70% 60% at 100% 100%,rgba(120,80,20,.5),transparent 60%),#0a0a0a}
+.awrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 18px) 16px 24px}
+.abrand{color:#fff;font-size:30px;font-weight:800;margin-bottom:14px}.abrand i{color:#ffd3bf}
+.glass{width:100%;max-width:430px;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.06));clip-path:polygon(30px 0,100% 0,100% calc(100% - 30px),calc(100% - 30px) 100%,0 100%,0 30px);animation:pop .4s ease}
+.gi{background:rgba(16,16,16,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:26px 22px 20px;color:#fff;clip-path:polygon(30px 0,100% 0,100% calc(100% - 30px),calc(100% - 30px) 100%,0 100%,0 30px)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.gi h2{margin:0;font-size:28px}.gi h2 em{font-style:normal;color:#ffd3bf}.gi .sub{color:#a8a8a8;font-size:13px;margin:2px 0 14px}
+.lb{display:block;font-size:13px;font-weight:600;margin-top:10px}
+.f{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:0 12px;margin:5px 0;color:#9a9a9a}
+.f:focus-within{border-color:#ffd3bf;box-shadow:0 0 0 3px rgba(255,211,191,.25)}
+.f input,.f select{border:0;background:none;color:#fff;margin:0;padding:12px 0;border-radius:0;outline:0}.f select option{color:#000}
+.eye{background:none;color:#ffd3bf;padding:4px 0;font-size:12px;flex:0 0 auto;border-radius:6px}
+.gi .err{color:#ff8a80}.gi .f:has(.bad){border-color:#ff6b6b}
+.opts{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:12px 0;gap:8px}.opts label{display:flex;align-items:center;gap:6px}.opts input{width:auto;margin:0;accent-color:#ffd3bf}
+.gi a{color:#ffd3bf;font-weight:600}.gi .mut{color:#a8a8a8}
+.go{width:100%;background:linear-gradient(180deg,#ffe14d,#f5c400);color:#111;box-shadow:0 6px 26px rgba(255,208,0,.35);margin-top:6px;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.splash{background:#0a0a0a}.splash i{color:#ffd3bf}
+
+:root{--bg:#f3d3c3;--card:rgba(255,255,255,.38);--ink:#3b1d14;--mut:#8b6658;--g:#d2452d;--g2:rgba(255,255,255,.5);--line:rgba(255,255,255,.6);--grad:linear-gradient(135deg,#ff8a63,#e0452f);--glass:rgba(255,255,255,.38);color-scheme:light}
+body{background:radial-gradient(60% 40% at 10% 8%,#ffb9a0 0,transparent 70%),radial-gradient(50% 40% at 95% 30%,#ffd9b8 0,transparent 70%),radial-gradient(60% 50% at 70% 100%,#e8795c 0,transparent 70%),#f3d3c3;background-attachment:fixed}
+header{background:var(--glass);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--ink);margin:10px 12px 0;border:1px solid var(--line);border-radius:22px;padding:12px 16px;box-shadow:0 8px 30px rgba(140,60,35,.15)}
+header a,header i{color:var(--g)}
+.card,.pc,.chip,nav,.tile,.gcard,#sheet>div,.cr,.cl,.cv,input,select,textarea{backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
+.card,.pc,.tile,.gcard{background:var(--glass);border:1px solid var(--line);box-shadow:0 8px 30px rgba(140,60,35,.14)}
+.chip{background:var(--glass)}.chip.on{background:var(--grad)}
+input,select,textarea{background:rgba(255,255,255,.55);border-color:var(--line)}
+nav{background:var(--glass);border:1px solid var(--line);margin:0 12px calc(8px + env(safe-area-inset-bottom));border-radius:22px;left:0;right:0;padding-bottom:0;max-width:560px;margin-inline:auto}
+#sheet>div{background:rgba(255,236,226,.82)}
+.banner,.hero2{box-shadow:0 12px 32px rgba(224,69,47,.35)}
+.m.me{background:var(--grad)}.m{background:rgba(255,255,255,.6)}.m small{display:block;font-size:10px;opacity:.7;margin-top:2px}
+.abg{background:radial-gradient(60% 50% at 15% 10%,rgba(255,122,89,.75),transparent 70%),radial-gradient(55% 45% at 90% 85%,rgba(224,69,47,.65),transparent 70%),radial-gradient(40% 35% at 85% 15%,rgba(255,190,140,.45),transparent 70%),#1d0f0b}
+.go{background:var(--grad);color:#fff;box-shadow:0 6px 26px rgba(224,69,47,.45)}.splash{background:#1d0f0b}
+/* dashboard */
+.bento{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.hero2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--grad);color:#fff;border-radius:24px;padding:18px}
+.hero2 h2{margin:2px 0;font-size:20px}.hero2 small{opacity:.85}
+.tile{border-radius:20px;padding:14px}.tile small{color:var(--mut)}.tile b{display:block;font-size:22px}
+.gcard{border-radius:20px;padding:14px;grid-column:1/-1}.gcard svg{width:100%;height:auto;display:block}.days{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.lime{background:linear-gradient(160deg,#dff58a,#b9e24f);color:#26340a;border-radius:20px;padding:14px;grid-column:1/-1}
+.bar{background:rgba(255,255,255,.7);border-radius:99px;height:10px;margin:3px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:#26340a;border-radius:99px}
+.add{grid-column:1/-1;border:2px dashed rgba(255,255,255,.9);border-radius:20px;text-align:center;padding:14px;font-weight:700;color:var(--g);cursor:pointer}
+@media (min-width:620px){.bento{grid-template-columns:repeat(4,1fr)}.hero2{grid-column:span 4}.gcard{grid-column:span 2}.lime{grid-column:span 2}.add{grid-column:span 4}}
+/* chat */
+.av{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;color:#fff;font-weight:700;flex:0 0 auto;font-size:15px}.av.lg{width:40px;height:40px}
+.avs{display:flex;gap:12px;overflow-x:auto;padding:6px 0 10px}.avs div{text-align:center;font-size:11px;color:var(--mut);max-width:56px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cr{display:flex;gap:10px;align-items:center;padding:10px;border-radius:16px;cursor:pointer;margin:4px 0}.cr.on,.cr:hover{background:var(--glass)}
+.cb{flex:1;min-width:0}.row2{display:flex;justify-content:space-between;align-items:center;gap:8px}.ellip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bdg{background:var(--grad);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:1px 7px}
+.ch{display:flex;align-items:center;gap:10px;padding:6px 0 10px;border-bottom:1px solid var(--line)}.back{flex:0;padding:8px 12px}
+#v-chat .msgs{max-height:none;height:calc(100vh - 330px);min-height:240px;padding:8px 0}
+.sys{text-align:center;font-size:12px;color:var(--mut);background:var(--glass);border-radius:99px;padding:4px 12px;margin:6px auto;width:max-content;max-width:92%}
+.mi{display:flex;gap:8px}.mi input{margin:0}.mi button{flex:0;border-radius:99px;padding:0 18px}
+.cwrap .cv{display:none}#v-chat.open .cl{display:none}#v-chat.open .cv{display:block}
+@media (min-width:820px){#v-chat{max-width:980px}.cwrap{display:grid;grid-template-columns:340px 1fr;gap:14px}.cwrap .cl,.cwrap .cv,#v-chat.open .cl,#v-chat.open .cv{display:block}.back{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast" hidden></div>
+<div class="splash" id="splash"><b>Mavuno<i>.</i></b><span>Fresh from the farm, straight to you</span></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+// ---- Config: the Supabase key below is a public (publishable) key; row-level security protects the data.
+const SB_URL = "https://ukkwimgzbyjwnqknuxwe.supabase.co", SB_KEY = "sb_publishable_73UzjLEo5224KMqycG6-Xg_G3i854Vc";
+// Paste a Google Maps JavaScript API key here (restrict it to your site address in Google Cloud). Empty = free OpenStreetMap fallback.
+const GMAPS_KEY = "";
+
+if (typeof supabase === "undefined") { document.getElementById("splash").innerHTML = "<span style=\"padding:24px;text-align:center\">Could not load the files Mavuno needs. If you use Brave Shields or an ad blocker, turn it off for this site and reload.</span>"; throw new Error("supabase library not loaded"); }
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ok = r => { if (r.error) throw r.error; return r.data; };
+const toast = m => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4000); };
+const nice = m => /invalid login/i.test(m) ? "Wrong email or password." : /not confirmed/i.test(m) ? "Please confirm your email first. Check your inbox and spam." : m;
+const guard = f => async (...a) => { try { await f(...a); } catch (x) { toast(nice(x.message || String(x))); } };
+const hideSplash = () => setTimeout(() => { const s = $("#splash"); if (s) { s.classList.add("off"); setTimeout(() => s.remove(), 500); } }, Math.max(0, 900 - (Date.now() - S.t0)));
+function check(el) { const v = el.value, m = el.name === "email" && !/^\S+@\S+\.\S+$/.test(v.trim()) ? "That email doesn't look right." : el.name === "password" && v.length < 6 ? "Use 6 or more characters." : el.name === "confirm" && v !== el.form.password.value ? "Passwords don't match." : ""; const s = (el.closest(".f") || el).nextElementSibling; if (s && s.classList.contains("err")) s.textContent = m; el.classList.toggle("bad", !!m); return !m; }
+const S = { u: null, p: null, farm: null, farms: [], v: "map", timer: null, uid: undefined, t0: Date.now(), cat: "All" };
+let M = null, pickCb = null;
+
+// ---- Map: Google Maps if a key is set, otherwise OpenStreetMap via Leaflet
+const loadScript = src => new Promise((r, j) => { const s = document.createElement("script"); s.src = src; s.onload = r; s.onerror = j; document.head.appendChild(s); });
+async function initMap() {
+  const el = $("#map"), c = { lat: 0.2, lng: 37.9 };
+  if (GMAPS_KEY) {
+    await loadScript("https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(GMAPS_KEY));
+    const g = new google.maps.Map(el, { center: c, zoom: 6, streetViewControl: false, mapTypeControl: false }); let mk = [];
+    g.addListener("click", e => pickCb && pickCb(e.latLng.lat(), e.latLng.lng()));
+    M = { clear() { mk.forEach(m => m.setMap(null)); mk = []; }, add(lat, lng, t, fn) { const m = new google.maps.Marker({ position: { lat, lng }, map: g, title: t }); m.addListener("click", fn); mk.push(m); }, go(lat, lng, z) { g.setCenter({ lat, lng }); g.setZoom(z); }, fix() { google.maps.event.trigger(g, "resize"); } };
+  } else {
+    const m = L.map(el).setView([c.lat, c.lng], 6), grp = L.layerGroup().addTo(m);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(m);
+    m.on("click", e => pickCb && pickCb(e.latlng.lat, e.latlng.lng));
+    M = { clear() { grp.clearLayers(); }, add(lat, lng, t, fn) { L.marker([lat, lng], { title: t }).on("click", fn).addTo(grp); }, go(lat, lng, z) { m.setView([lat, lng], z); }, fix() { m.invalidateSize(); } };
+  }
+}
+
+// ---- Auth screens
+const IC = { mail: '<path d="M3 6h18v12H3zM3 6l9 7 9-7"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', pin: '<path d="M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>' };
+const ic = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+const fld = (label, icon, input, extra = "") => `<label class="lb">${label}</label><div class="f">${ic(icon)}${input}${extra}</div><small class="err"></small>`;
+const eye = `<button type="button" class="eye" data-a="eye">Show</button>`;
+function authView(mode = "in") {
+  const up = mode === "up";
+  $("#app").innerHTML = `<div class="abg"></div><div class="awrap"><div class="abrand">Mavuno<i>.</i></div><div class="glass"><div class="gi">
+  <h2>${up ? "Create <em>Account</em>" : "Welcome <em>Back</em>"}</h2><div class="sub">${up ? "Join Mavuno to buy or sell fresh produce" : "Sign in to your Mavuno account"}</div>
+  <form data-f="${mode}" novalidate>
+  ${up ? fld("Full name", "user", `<input name="full_name" placeholder="Your name" required autocomplete="name">`) + fld("Phone", "phone", `<input name="phone" placeholder="07…" inputmode="tel" required autocomplete="tel">`) + fld("County", "pin", `<input name="county" placeholder="e.g. Meru" required>`) + fld("I am a", "user", `<select name="role"><option value="buyer">Buyer</option><option value="farmer">Farmer</option></select>`) : ""}
+  ${fld("Email address", "mail", `<input name="email" type="email" placeholder="name@domain.com" required autocomplete="email">`)}
+  ${up ? `<div class="two"><div>${fld("Password", "lock", `<input name="password" type="password" placeholder="Password" required autocomplete="new-password">`, eye)}</div><div>${fld("Confirm", "lock", `<input name="confirm" type="password" placeholder="Repeat" required autocomplete="new-password">`)}</div></div>
+  <div class="opts"><label><input type="checkbox" name="terms"> I agree to the Terms and Privacy Policy</label></div>`
+    : fld("Password", "lock", `<input name="password" type="password" placeholder="Your password" required autocomplete="current-password">`, eye) + `<div class="opts"><label><input type="checkbox" name="rem" checked> Remember me</label><a href="#" data-a="reset">Forgot password?</a></div>`}
+  <button class="go">${up ? "Create Account" : "Sign In"} →</button></form>
+  <p class="mut c small" style="margin:14px 0 0">${up ? `Already have an account? <a href="#" data-a="auth" data-m="in">Sign in</a>` : `Don't have an account? <a href="#" data-a="auth" data-m="up">Sign up</a>`}</p>
+  ${up ? `<p class="mut c small" style="margin:6px 0 0">No email? Make a free Gmail first.</p>` : ""}</div></div></div>`;
+  document.body.style.background = "#1d0f0b"; hideSplash();
+}
+
+// ---- App shell
+function shell() {
+  const fm = S.p.role === "farmer", n = (v, i, t) => `<a href="#" data-a="nav" data-v="${v}"><span>${i}</span>${t}</a>`;
+  $("#app").innerHTML = `<header><div><b>Mavuno<i>.</i></b><div class="small">Hi ${esc((S.p.full_name || "").split(" ")[0])} · ${esc(S.p.county || "Kenya")}</div></div><a href="#" data-a="out">Log out</a></header>
+  <div id="pick" hidden></div>
+  <section id="v-home"><input id="q" placeholder="Search produce, farm or county">
+  <div class="banner"><b>Fresh from local farms</b>Order straight from the farmer. Pay on delivery.</div>
+  <div class="chips" id="chips"></div><h3>Fresh produce</h3><div class="grid" id="grid"></div><h3>Farms near you</h3><div id="list"></div></section>
+  <section id="v-map" hidden><div id="map"></div></section>
+  <section id="v-chat" hidden></section><section id="v-orders" hidden></section><section id="v-farm" hidden></section><section id="v-rec" hidden></section>
+  <nav>${n("home", "🏠", "Home")}${n("map", "📍", "Map")}${n("chat", "💬", "Chats")}${n("orders", "📊", "Dashboard")}${fm ? n("farm", "🌱", "My farm") + n("rec", "📒", "Records") : ""}</nav><div id="sheet" hidden></div>`;
+  document.body.style.background = ""; show("home"); initMap().then(loadFarms).catch(x => toast("Map failed to load: " + x.message)); hideSplash();
+}
+function show(v) {
+  S.v = v; stopChat();
+  S.chat = null; ["home", "map", "orders", "farm", "rec", "chat"].forEach(k => { const e = $("#v-" + k); if (e) e.hidden = k !== v; });
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
+  if (v === "map" && M) M.fix();
+}
+const nav = guard(async v => { show(v); if (v === "map" || v === "home") await loadFarms(); if (v === "orders") await loadOrders();
+  if (v === "chat") await loadChats(); if (v === "farm") await farmView(); if (v === "rec") await recView(); });
+
+// ---- Farms on the map
+async function loadFarms() {
+  S.farms = ok(await sb.from("farms").select("id,owner_id,name,description,county,ward,public_lat,public_lng,verified,products(id,name,category,price,unit,quantity_available,photo_url,active)"));
+  drawFarms();
+}
+const EM = { Vegetables: "🥬", Fruits: "🍎", Grains: "🌾", Dairy: "🥛", "Eggs and poultry": "🥚", Meat: "🥩", Other: "🧺" };
+function drawFarms() {
+  const q = ($("#q")?.value || "").toLowerCase().trim(), cat = S.cat;
+  $("#chips").innerHTML = ["All", ...Object.keys(EM)].map(c => `<button class="chip ${c === cat ? "on" : ""}" data-a="cat" data-c="${esc(c)}">${EM[c] || "✨"} ${esc(c)}</button>`).join("");
+  const hit = (p, f) => p.active && (cat === "All" || p.category === cat) && (!q || [p.name, f.name, f.county, f.ward].join(" ").toLowerCase().includes(q));
+  const fs = S.farms.filter(f => (f.products || []).some(p => hit(p, f)) || (cat === "All" && (!q || [f.name, f.county, f.ward].join(" ").toLowerCase().includes(q))));
+  if (M) { M.clear(); fs.forEach(f => f.public_lat != null && M.add(f.public_lat, f.public_lng, f.name, () => openFarm(f.id))); }
+  const pr = fs.flatMap(f => (f.products || []).filter(p => hit(p, f)).map(p => ({ p, f })));
+  $("#grid").innerHTML = pr.length ? pr.map(({ p, f }) => `<div class="pc" data-a="farm" data-id="${f.id}">${p.photo_url ? `<img loading="lazy" src="${esc(p.photo_url)}" alt="">` : `<div class="em">${EM[p.category] || "🧺"}</div>`}
+    <b>${esc(p.name)}</b><div class="small mut">${esc(f.name)}${f.county ? " · " + esc(f.county) : ""}</div><div class="pp">KES ${esc(p.price)}<span> / ${esc(p.unit)}</span></div></div>`).join("")
+    : `<p class="mut">${S.farms.length ? "Nothing matches your search." : "No produce yet. Farmers: create an account and add your farm."}</p>`;
+  $("#list").innerHTML = fs.map(f => `<div class="card" data-a="farm" data-id="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b> ${f.verified ? `<span class="tag">Verified</span>` : ""}
+    <div class="mut small">${esc([f.ward, f.county].filter(Boolean).join(", "))}</div></div>`).join("");
+}
+const openFarm = guard(async id => {
+  const f = S.farms.find(x => x.id === id); if (!f) return;
+  if (f.public_lat != null && M) M.go(f.public_lat, f.public_lng, 12);
+  const loc = ok(await sb.from("farm_locations").select("lat,lng").eq("farm_id", id).maybeSingle());
+  const mine = S.farm?.id === id, items = (f.products || []).filter(p => p.active);
+  $("#sheet").hidden = false;
+  $("#sheet").innerHTML = `<div><div class="row"><h3 style="margin:0">${esc(f.name)}</h3><button class="alt" style="flex:0" data-a="close">Close</button></div>
+  <p class="mut">${esc([f.ward, f.county].filter(Boolean).join(", "))} ${f.verified ? `<span class="tag">Verified</span>` : `<span class="tag">Not yet verified</span>`}</p>
+  <p>${esc(f.description)}</p>
+  ${loc ? `<p><a href="https://www.google.com/maps?q=${loc.lat},${loc.lng}" target="_blank" rel="noopener">Open exact farm location</a></p>` : `<p class="mut small">Exact location is shown after you send an order request.</p>`}
+  <form data-f="order" data-id="${id}">${items.length ? items.map(p => `<div class="pr">${p.photo_url ? `<img class="ph" loading="lazy" src="${esc(p.photo_url)}" alt="">` : ""}<div><b>${esc(p.name)}</b><div class="mut small">KES ${esc(p.price)} / ${esc(p.unit)}${p.quantity_available != null ? ` · ${esc(p.quantity_available)} available` : ""}</div></div>
+    ${mine ? "" : `<input type="number" min="0" step="any" name="q_${p.id}" placeholder="Qty">`}</div>`).join("") : `<p class="mut">Nothing listed yet.</p>`}
+  ${mine || !items.length ? "" : `<button class="btn" style="width:100%">Send order request</button><p class="mut small">Pay cash on delivery. Agree delivery details in chat.</p>`}</form></div>`;
+});
+
+// ---- Dashboard and orders
+const curve = (v, w = 300, hh = 90) => { const m = Math.max(1, ...v), p = v.map((y, i) => [i * w / 6, hh - 8 - y / m * (hh - 24)]); return p.map((q, i) => i ? `C${(p[i - 1][0] + q[0]) / 2},${p[i - 1][1]} ${(p[i - 1][0] + q[0]) / 2},${q[1]} ${q[0]},${q[1]}` : `M${q[0]},${q[1]}`).join(" "); };
+const ring = x => `<svg viewBox="0 0 80 80" width="84" height="84"><circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="8"/><circle cx="40" cy="40" r="34" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(x * 2.136).toFixed(1)} 214" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">${x}%</text></svg>`;
+async function loadOrders() {
+  stopChat();
+  const d = ok(await sb.from("orders").select("id,status,total,created_at,buyer_id,farm_id,farms(name),order_items(quantity,unit_price,products(name,unit))").order("created_at", { ascending: false }));
+  const fm = S.p.role === "farmer", mine = d.filter(o => fm ? S.farm && o.farm_id === S.farm.id : o.buyer_id === S.u.id);
+  const n = s => mine.filter(o => s.includes(o.status)).length, tot = mine.length, done = n(["delivered", "completed"]);
+  const money = mine.filter(o => ["delivered", "completed"].includes(o.status)).reduce((a, o) => a + Number(o.total || 0), 0), pct = tot ? Math.round(done / tot * 100) : 0;
+  const days = [...Array(7)].map((_, i) => { const t = new Date(); t.setDate(t.getDate() - 6 + i); return t; });
+  const pts = days.map(t => mine.filter(o => new Date(o.created_at).toDateString() === t.toDateString()).length);
+  let pn = 0; if (fm && S.farm) pn = (await sb.from("products").select("id", { count: "exact", head: true }).eq("farm_id", S.farm.id)).count || 0;
+  const first = esc((S.p.full_name || "").split(" ")[0]), pend = n(["pending"]);
+  const bar = (l, s) => `<div class="small"><b>${l}</b> · ${n(s)}</div><div class="bar"><i style="width:${tot ? n(s) / tot * 100 : 0}%"></i></div>`;
+  const b = (o, s, t, c = "") => `<button class="${c}" data-a="st" data-id="${o.id}" data-s="${s}">${t}</button>`;
+  $("#v-orders").innerHTML = `<div class="bento">
+  <div class="hero2"><div><small>${fm ? "Your farm this week" : "Your orders"}</small><h2>Hi ${first}, ${tot ? (pend ? pend + " waiting for you" : "you're all caught up") : "let's get started"}</h2><small>${tot} order${tot === 1 ? "" : "s"} so far · ${done} done</small></div>${ring(pct)}</div>
+  <div class="tile"><small>Orders</small><b>${tot}</b></div><div class="tile"><small>Pending</small><b>${pend}</b></div>
+  <div class="tile"><small>${fm ? "Earned" : "Spent"}</small><b>KES ${money.toLocaleString()}</b></div>
+  <div class="tile">${fm ? `<small>Products</small><b>${pn}</b>` : `<small>Farms</small><b>${new Set(mine.map(o => o.farm_id)).size}</b>`}</div>
+  <div class="gcard"><b>Orders this week</b><svg viewBox="0 0 300 100"><path d="${curve(pts)}" fill="none" stroke="#e0452f" stroke-width="3.5" stroke-linecap="round"/></svg><div class="days">${days.map(t => `<span>${t.toLocaleDateString([], { weekday: "short" })}</span>`).join("")}</div></div>
+  <div class="lime"><b>Order progress</b><div style="margin-top:6px">${bar("Pending", ["pending"])}${bar("Accepted", ["accepted"])}${bar("Delivered", ["delivered"])}${bar("Completed", ["completed"])}</div></div>
+  ${fm ? `<div class="add" data-a="nav" data-v="farm">＋ Add produce</div>` : `<div class="add" data-a="nav" data-v="home">＋ Find fresh produce</div>`}</div>
+  <h3>Orders</h3>` + (mine.length ? mine.map(o => {
+    const fmr = fm; let act = "";
+    if (fmr) act = o.status === "pending" ? b(o, "accepted", "Accept") + b(o, "rejected", "Reject", "bad") : o.status === "accepted" ? b(o, "delivered", "Mark delivered") : "";
+    else act = ["pending", "accepted"].includes(o.status) ? b(o, "cancelled", "Cancel", "bad") : o.status === "delivered" ? b(o, "completed", "Confirm received") : "";
+    return `<div class="card"><div class="row"><b>${esc(o.farms?.name)}</b><span class="tag" style="flex:0">${esc(o.status)}</span></div>
+    <div class="mut small">${fmr ? "Incoming order" : "Your order"} · ${new Date(o.created_at).toLocaleDateString()}</div>
+    ${(o.order_items || []).map(i => `<div>${esc(i.quantity)} ${esc(i.products?.unit)} ${esc(i.products?.name)} × KES ${esc(i.unit_price)}</div>`).join("")}
+    <div><b>Total KES ${esc(o.total)}</b></div><div class="row" style="margin-top:8px">${act}<button class="alt" data-a="openchat" data-id="${o.id}">Chat</button></div></div>`;
+  }).join("") : `<p class="mut c">No orders yet. Find a farm and send an order request.</p>`);
+}
+
+// ---- Chats: inbox + conversation
+const ini = s => (s || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+const av = (s, lg) => `<span class="av${lg ? " lg" : ""}" style="background:hsl(${[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 52%)">${esc(ini(s))}</span>`;
+const hm = t => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }); };
+const stopChat = () => { clearInterval(S.timer); S.timer = null; };
+const loadChats = guard(async () => {
+  S.chat = null; stopChat();
+  const os = ok(await sb.from("orders").select("id,status,total,buyer_id,farm_id,created_at,farms(name)").order("created_at", { ascending: false }));
+  const ms = os.length ? ok(await sb.from("messages").select("order_id,sender_id,body,created_at,read_at").in("order_id", os.map(o => o.id)).order("created_at", { ascending: false }).limit(500)) : [];
+  const others = [...new Set(os.filter(o => o.buyer_id !== S.u.id).map(o => o.buyer_id))];
+  const pr = others.length ? ok(await sb.from("profiles").select("id,full_name").in("id", others)) : [];
+  const nm = Object.fromEntries(pr.map(x => [x.id, x.full_name]));
+  S.convs = os.map(o => { const last = ms.find(m => m.order_id === o.id); return { id: o.id, status: o.status, total: o.total, name: o.buyer_id === S.u.id ? o.farms?.name : (nm[o.buyer_id] || "Buyer"), last, t: last?.created_at || o.created_at, unread: ms.filter(m => m.order_id === o.id && m.sender_id !== S.u.id && !m.read_at).length }; }).sort((a, b) => new Date(b.t) - new Date(a.t));
+  $("#v-chat").className = "";
+  $("#v-chat").innerHTML = `<div class="cwrap"><div class="cl"><input id="cq" placeholder="Search chats"><div class="avs" id="avs"></div><div id="cl-list"></div></div><div class="cv" id="cv"><p class="mut c" style="margin-top:40px">Select a chat to start talking.</p></div></div>`;
+  drawChats();
+});
+function drawChats() {
+  const q = ($("#cq")?.value || "").toLowerCase(), cs = (S.convs || []).filter(c => !q || (c.name || "").toLowerCase().includes(q));
+  $("#avs").innerHTML = [...new Set((S.convs || []).map(c => c.name))].slice(0, 8).map(x => `<div>${av(x)}<br>${esc((x || "").split(" ")[0])}</div>`).join("");
+  $("#cl-list").innerHTML = cs.length ? cs.map(c => `<div class="cr ${c.id === S.chat ? "on" : ""}" data-a="openchat" data-id="${c.id}">${av(c.name)}<div class="cb"><div class="row2"><b class="ellip">${esc(c.name)}</b><span class="mut small">${hm(c.t)}</span></div>
+    <div class="row2"><span class="mut small ellip">${c.last ? (c.last.sender_id === S.u.id ? "You: " : "") + esc(c.last.body) : "Order " + esc(c.status) + " · say hello"}</span>${c.unread ? `<span class="bdg">${c.unread}</span>` : ""}</div></div></div>`).join("")
+    : `<p class="mut c">No chats yet. Chats start when an order request is sent.</p>`;
+}
+const loadMsgs = guard(async id => {
+  const box = $("#msgs"); if (!box || S.chat !== id) return;
+  const d = ok(await sb.from("messages").select("sender_id,body,created_at,read_at").eq("order_id", id).order("created_at"));
+  const end = !box.dataset.n || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = `<div class="sys">Order started. Agree price, delivery and pickup here.</div>` + d.map(m => { const me = m.sender_id === S.u.id; return `<div class="m ${me ? "me" : ""}">${esc(m.body)}<small>${hm(m.created_at)}${me ? (m.read_at ? " · Seen" : " · Sent") : ""}</small></div>`; }).join("");
+  box.dataset.n = d.length; if (end) box.scrollTop = box.scrollHeight;
+  if (d.some(m => m.sender_id !== S.u.id && !m.read_at)) { await sb.rpc("mark_read", { p_order: id }); const c = S.convs?.find(x => x.id === id); if (c) { c.unread = 0; drawChats(); } }
+});
+async function openChat(id) {
+  const c = S.convs.find(x => x.id === id); if (!c) return;
+  stopChat(); S.chat = id; $("#v-chat").className = "open";
+  $("#cv").innerHTML = `<div class="ch"><button class="alt back" data-a="chatback">←</button>${av(c.name, 1)}<div><b>${esc(c.name)}</b><div class="small mut">Order ${esc(c.status)} · KES ${esc(c.total)}</div></div></div><div class="msgs" id="msgs"></div>
+  <form data-f="msg" data-id="${id}" class="mi"><input name="body" placeholder="Type a message" required autocomplete="off"><button>➤</button></form>`;
+  drawChats(); await loadMsgs(id); S.timer = setInterval(() => loadMsgs(id), 4000);
+}
+
+// ---- Farmer: my farm and products
+const farmView = guard(async () => {
+  S.farm = ok(await sb.from("farms").select("*").eq("owner_id", S.u.id).limit(1).maybeSingle());
+  const el = $("#v-farm");
+  if (!S.farm) {
+    el.innerHTML = `<h3>Set up your farm</h3><form data-f="farm"><input name="name" placeholder="Farm name" required><textarea name="description" rows="2" placeholder="What do you grow or keep?"></textarea>
+    <input name="county" placeholder="County" value="${esc(S.p.county)}" required><input name="ward" placeholder="Ward / village">
+    <p class="mut small">Farm location. Buyers only see an area about 100 m wide until they send you an order.</p>
+    <div class="row"><input name="lat" placeholder="Latitude" required><input name="lng" placeholder="Longitude" required></div>
+    <div class="row"><button type="button" class="alt" data-a="gps">Use my location</button><button type="button" class="alt" data-a="pick">Pick on map</button></div>
+    <button class="btn" style="width:100%;margin-top:10px">Create farm</button></form>`;
+    return;
+  }
+  const ps = ok(await sb.from("products").select("*").eq("farm_id", S.farm.id).order("created_at", { ascending: false }));
+  el.innerHTML = `<div class="card"><b>${esc(S.farm.name)}</b> <span class="tag">${S.farm.verified ? "Verified" : "Awaiting verification"}</span><div class="mut small">${esc([S.farm.ward, S.farm.county].filter(Boolean).join(", "))}</div></div>
+  <h3>Add produce</h3><form data-f="prod"><input name="name" placeholder="Product (e.g. Tomatoes)" required>
+  <div class="row"><select name="category"><option>Vegetables</option><option>Fruits</option><option>Grains</option><option>Dairy</option><option>Eggs and poultry</option><option>Meat</option><option>Other</option></select>
+  <select name="unit"><option>kg</option><option>bunch</option><option>crate</option><option>litre</option><option>piece</option><option>tray</option><option>bag</option></select></div>
+  <div class="row"><input name="price" type="number" min="0" step="any" placeholder="Price (KES)" required><input name="qty" type="number" min="0" step="any" placeholder="Quantity available"></div>
+  <input name="photo" type="file" accept="image/*"><button class="btn" style="width:100%">Add</button></form>
+  <h3>Your produce</h3>${ps.map(p => `<div class="pr">${p.photo_url ? `<img class="ph" src="${esc(p.photo_url)}" alt="">` : ""}<div><b>${esc(p.name)}</b> ${p.active ? "" : `<span class="tag">Hidden</span>`}<div class="mut small">KES ${esc(p.price)} / ${esc(p.unit)} · ${esc(p.quantity_available ?? "–")} available</div></div>
+  <button class="alt" style="flex:0" data-a="tog" data-id="${p.id}" data-on="${p.active ? 1 : 0}">${p.active ? "Hide" : "Show"}</button></div>`).join("") || `<p class="mut">No produce yet.</p>`}`;
+});
+
+// ---- Click and submit handlers
+const A = {
+  auth: d => authView(d.m),
+  eye: (d, b) => { const i = b.closest(".f").querySelector("input"); i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "Show" : "Hide"; },
+  cat: d => { S.cat = d.c; drawFarms(); },
+  reset: guard(async () => { const e = prompt("Your account email"); if (!e) return; ok(await sb.auth.resetPasswordForEmail(e, { redirectTo: location.href.split("#")[0] })); toast("Check your email for the reset link."); }),
+  out: () => sb.auth.signOut(),
+  nav: d => nav(d.v),
+  farm: d => openFarm(d.id),
+  close: () => { $("#sheet").hidden = true; },
+  openchat: guard(async d => { if (S.v !== "chat") { show("chat"); await loadChats(); } await openChat(d.id); }),
+  chatback: guard(async () => { await loadChats(); }),
+  st: guard(async d => { ok(await sb.from("orders").update({ status: d.s }).eq("id", d.id)); await loadOrders(); toast("Order " + d.s); }),
+  tog: guard(async d => { ok(await sb.from("products").update({ active: d.on !== "1" }).eq("id", d.id)); await farmView(); }),
+  gps: () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => setLoc(p.coords.latitude, p.coords.longitude), () => toast("Could not get your location. Use Pick on map."), { enableHighAccuracy: true }) : toast("Location is not available on this device."),
+  pick: () => { $("#pick").hidden = false; $("#pick").textContent = "Tap your farm on the map"; show("map"); pickCb = (la, lo) => { pickCb = null; $("#pick").hidden = true; setLoc(la, lo); show("farm"); }; }
+};
+function setLoc(la, lo) { const f = document.querySelector("form[data-f=farm]"); if (f) { f.lat.value = la.toFixed(6); f.lng.value = lo.toFixed(6); } }
+document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (!b) return; e.preventDefault(); A[b.dataset.a]?.(b.dataset, b); });
+document.addEventListener("input", e => { if (e.target.id === "q") drawFarms(); if (e.target.id === "cq") drawChats(); });
+
+const F = {
+  in: async fd => { localStorage.setItem("mv_rem", fd.get("rem") ? "1" : "0"); sessionStorage.setItem("mv_alive", "1"); ok(await sb.auth.signInWithPassword({ email: fd.get("email").trim(), password: fd.get("password") })); },
+  up: async fd => { localStorage.setItem("mv_rem", "1"); sessionStorage.setItem("mv_alive", "1");
+    const r = ok(await sb.auth.signUp({ email: fd.get("email").trim(), password: fd.get("password"), options: { emailRedirectTo: location.href.split("#")[0], data: { full_name: fd.get("full_name").trim(), phone: fd.get("phone").trim(), county: fd.get("county").trim(), role: fd.get("role") } } }));
+    if (!r.session) { authView("in"); toast("Account created. Open the email we sent you, confirm, then log in."); }
+  },
+  order: async (fd, f) => {
+    const farm = S.farms.find(x => x.id === f.dataset.id), lines = [];
+    (farm.products || []).forEach(p => { const q = parseFloat(fd.get("q_" + p.id)); if (q > 0) lines.push({ p, q }); });
+    if (!lines.length) return toast("Enter a quantity for at least one product.");
+    const total = lines.reduce((s, l) => s + l.q * l.p.price, 0);
+    const o = ok(await sb.from("orders").insert({ buyer_id: S.u.id, farm_id: farm.id, total, payment_mode: "cash_on_delivery", fulfilment: "to_negotiate" }).select("id").single());
+    const it = await sb.from("order_items").insert(lines.map(l => ({ order_id: o.id, product_id: l.p.id, quantity: l.q, unit_price: l.p.price })));
+    if (it.error) { await sb.from("orders").update({ status: "cancelled" }).eq("id", o.id); throw it.error; }
+    A.close(); await nav("orders"); toast("Order request sent. Chat with the farmer to agree delivery.");
+  },
+  msg: async (fd, f) => { ok(await sb.from("messages").insert({ order_id: f.dataset.id, sender_id: S.u.id, body: fd.get("body").trim() })); f.reset(); await loadMsgs(f.dataset.id); },
+  farm: async fd => {
+    const la = parseFloat(fd.get("lat")), lo = parseFloat(fd.get("lng"));
+    if (isNaN(la) || isNaN(lo)) return toast("Set your farm location first.");
+    const j = () => (Math.random() - .5) * 0.0018;   // about ±100 m public blur
+    const f = ok(await sb.from("farms").insert({ owner_id: S.u.id, name: fd.get("name").trim(), description: fd.get("description").trim(), county: fd.get("county").trim(), ward: fd.get("ward").trim(), public_lat: la + j(), public_lng: lo + j() }).select("id").single());
+    ok(await sb.from("farm_locations").insert({ farm_id: f.id, lat: la, lng: lo }));
+    toast("Farm created. Now add your produce."); await farmView();
+  },
+  prod: async (fd, form) => {
+    let photo_url = null; const file = fd.get("photo");
+    if (file && file.size) {
+      if (file.size > 3e6) return toast("Photo is too big. Use one under 3 MB.");
+      const path = `${S.u.id}/${Date.now()}-${file.name.replace(/[^\w.]/g, "")}`;
+      ok(await sb.storage.from("photos").upload(path, file)); photo_url = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+    }
+    ok(await sb.from("products").insert({ farm_id: S.farm.id, name: fd.get("name").trim(), category: fd.get("category"), unit: fd.get("unit"), price: parseFloat(fd.get("price")), quantity_available: fd.get("qty") === "" ? null : parseFloat(fd.get("qty")), photo_url }));
+    toast("Produce added."); await farmView();
+  }
+};
+// ---- Farmer: farm records (needs migration 007 applied in Supabase)
+S.rt = "overview";
+const today = () => new Date().toISOString().slice(0, 10);
+const kes = n => "KES " + Number(n || 0).toLocaleString("en-KE");
+const o1 = a => a.map(x => `<option>${x}</option>`).join("");
+const o2 = a => a.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("");
+const CAT = ["Vegetables", "Fruits", "Grains", "Dairy", "Eggs and poultry", "Meat", "Other"], UNITS = ["kg", "bunch", "crate", "litre", "piece", "tray", "bag"];
+const SP = [["poultry", "Poultry"], ["dairy_cattle", "Dairy cattle"], ["beef_cattle", "Beef cattle"], ["goats", "Goats"], ["sheep", "Sheep"], ["pigs", "Pigs"], ["rabbits", "Rabbits"], ["bees", "Bees"], ["other", "Other"]];
+const AC = [["planting", "Planting"], ["fertiliser", "Fertiliser"], ["spraying", "Spraying"], ["irrigation", "Irrigation"], ["weeding", "Weeding"], ["pruning", "Pruning"], ["harvesting", "Harvesting"], ["feeding", "Feeding"], ["vaccination", "Vaccination"], ["treatment", "Treatment"], ["maintenance", "Maintenance"], ["training", "Training"], ["officer_visit", "Officer visit"], ["other", "Other"]];
+const EV = [["birth", "Birth"], ["death", "Death"], ["sale", "Sale"], ["feeding", "Feeding"], ["vaccination", "Vaccination"], ["treatment", "Treatment"], ["breeding", "Breeding"], ["eggs", "Eggs collected"], ["milk", "Milk (litres)"], ["weight", "Weight"], ["other", "Other"]];
+const MC = ["Seeds", "Fertilisers", "Pesticides", "Animal feed", "Veterinary", "Labour", "Transport", "Equipment", "Irrigation", "Crop sales", "Livestock sales", "Milk", "Eggs", "Honey", "Other"];
+const num = v => v === "" || v == null ? null : parseFloat(v);
+const recView = guard(async () => {
+  const el = $("#v-rec");
+  if (!S.farm) S.farm = ok(await sb.from("farms").select("*").eq("owner_id", S.u.id).limit(1).maybeSingle());
+  if (!S.farm) { el.innerHTML = `<h3>Records</h3><p class="mut">Set up your farm first in the My farm tab.</p>`; return; }
+  const id = S.farm.id, q = t => sb.from(t).select("*").eq("farm_id", id), T = [["overview", "Overview"], ["crops", "Crops"], ["plots", "Plots"], ["harvest", "Harvest"], ["diary", "Diary"], ["money", "Money"], ["livestock", "Livestock"]];
+  let b = "";
+  if (S.rt === "overview") {
+    const pls = ok(await q("farm_plots")), cy = ok(await q("crop_cycles").order("created_at", { ascending: false })), tx = ok(await q("farm_transactions"));
+    S.pn = Object.fromEntries(pls.map(p => [p.id, p])); const sum = k => tx.filter(t => t.kind === k).reduce((n, t) => n + Number(t.amount), 0), acres = pls.reduce((n, p) => n + Number(p.size_acres || 0), 0) || Number(S.farm.size_acres || 0), act = cy.filter(c => c.status === "growing" || c.status === "planned");
+    b = `<div class="row">${[["Acres", acres.toFixed(1)], ["Active crops", act.length], ["Net profit", kes(sum("income") - sum("expense"))]].map(x => `<div class="card"><small>${x[0]}</small><b>${x[1]}</b></div>`).join("")}</div>${await weatherCard(S.farm)}<h3>Active crops</h3>${act.slice(0, 5).map(c => `<div class="card"><b>${esc(c.crop)}</b> <span class="mut small">${esc(S.pn[c.plot_id]?.name || "")}</span>${bar(c)}</div>`).join("") || `<p class="mut">No active crops. Add one in the Crops tab.</p>`}`;
+  } else if (S.rt === "crops") {
+    S.cl = ok(await q("crop_cycles").order("created_at", { ascending: false })); const pls = ok(await q("farm_plots")); S.pn = Object.fromEntries(pls.map(p => [p.id, p]));
+    b = `<form data-f="cc"><div class="row"><input name="crop" placeholder="Crop (e.g. Tomato)" required><input name="variety" placeholder="Variety"></div><select name="plot"><option value="">Location (plot), optional</option>${pls.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select><div class="row"><label class="small">Planted<input name="planted" type="date"></label><label class="small">Expected harvest<input name="expected" type="date"></label></div><input name="notes" placeholder="Notes"><button class="btn" style="width:100%">+ Add crop</button></form>
+    <input id="cq" placeholder="Search crops by name, variety or location" value="${esc(S.cq || "")}"><div class="chips">${[["all", "All"], ["planned", "Planned"], ["growing", "Growing"], ["harvested", "Harvested"]].map(([k, l]) => `<a href="#" class="${S.cf === k ? "on" : ""}" data-a="cf" data-s="${k}">${l}</a>`).join("")}</div><div id="crop-list">${cropCards()}</div>`;
+  } else if (S.rt === "plots") {
+    const pls = ok(await q("farm_plots").order("created_at", { ascending: false })), tot = pls.reduce((n, p) => n + Number(p.size_acres || 0), 0);
+    b = `<form data-f="pl"><div class="row"><input name="name" placeholder="Plot name (e.g. Field 1)" required><input name="acres" type="number" min="0" step="any" placeholder="Acres"></div><input name="soil" placeholder="Soil type, optional"><label class="small"><input name="irr" type="checkbox"> Irrigated</label><button class="btn" style="width:100%">+ Add plot</button></form><h3>Plots · ${tot.toFixed(1)} acres</h3>${pls.map(p => `<div class="card"><b>${esc(p.name)}</b> <span class="tag">${esc(p.size_acres ?? "?")} acres</span>${p.irrigated ? ` <span class="tag">Irrigated</span>` : ""}<div class="mut small">${esc(p.soil_type || "")}</div><button class="alt" data-a="del" data-t="farm_plots" data-id="${p.id}">Delete</button></div>`).join("") || `<p class="mut">No plots yet. Add your first one above.</p>`}`;
+  } else if (S.rt === "harvest") {
+    const hs = ok(await q("harvests").order("harvest_date", { ascending: false }).limit(50)); S.hv = Object.fromEntries(hs.map(h => [h.id, h]));
+    b = `<form data-f="hv"><input name="crop" placeholder="Crop (e.g. Kale)" required><div class="row"><input name="qty" type="number" min="0" step="any" placeholder="Quantity" required><select name="unit">${o1(UNITS)}</select></div>
+    <div class="row"><select name="grade"><option value="">Grade</option><option>A</option><option>B</option><option>C</option></select><input name="store" placeholder="Storage place"></div><button class="btn" style="width:100%">Save harvest</button></form>
+    <h3>Stock</h3>${hs.map(h => `<div class="card"><b>${esc(h.crop)}</b> <span class="tag">${esc(h.remaining)} ${esc(h.unit)} left</span><div class="mut small">Harvested ${esc(h.harvest_date)} · ${esc(h.qty)} ${esc(h.unit)}${h.grade ? " · grade " + esc(h.grade) : ""}</div>
+    ${h.product_id ? `<span class="tag">Listed on marketplace</span>` : h.remaining > 0 ? `<form data-f="list" data-id="${h.id}" class="row"><select name="category">${o1(CAT)}</select><input name="price" type="number" min="0" step="any" placeholder="Price / ${esc(h.unit)}" required><button class="alt">List</button></form>` : `<span class="tag">Sold out</span>`}${h.remaining > 0 ? `<form data-f="adj" data-id="${h.id}" class="row"><select name="what"><option value="sold">Sold</option><option value="lost">Lost</option></select><input name="qty" type="number" min="0" step="any" placeholder="Qty" required><button class="alt">Update</button></form>` : ""}<button class="alt" data-a="del" data-t="harvests" data-id="${h.id}">Delete</button></div>`).join("") || `<p class="mut">No harvests recorded yet.</p>`}`;
+  } else if (S.rt === "diary") {
+    const as = ok(await q("farm_activities").order("activity_date", { ascending: false }).limit(50));
+    b = `<form data-f="dy"><div class="row"><select name="category">${o2(AC)}</select><input name="date" type="date" value="${today()}" required></div><input name="description" placeholder="What did you do?"><input name="cost" type="number" min="0" step="any" placeholder="Cost (KES), optional"><button class="btn" style="width:100%">Add entry</button></form>
+    <h3>Diary</h3>${as.map(a => `<div class="card"><b>${esc(AC.find(x => x[0] === a.category)?.[1] || a.category)}</b> <span class="mut small">${esc(a.activity_date)}</span><div class="small">${esc(a.description || "")}${a.cost > 0 ? " · " + kes(a.cost) : ""}</div><button class="alt" data-a="del" data-t="farm_activities" data-id="${a.id}">Delete</button></div>`).join("") || `<p class="mut">No entries yet.</p>`}`;
+  } else if (S.rt === "money") {
+    const ts = ok(await q("farm_transactions").order("tx_date", { ascending: false }).limit(100)), sum = k => ts.filter(t => t.kind === k).reduce((s, t) => s + Number(t.amount), 0);
+    b = `<div class="row"><div class="card"><small>Income</small><b>${kes(sum("income"))}</b></div><div class="card"><small>Expenses</small><b>${kes(sum("expense"))}</b></div><div class="card"><small>Profit</small><b>${kes(sum("income") - sum("expense"))}</b></div></div>
+    <form data-f="tx"><div class="row"><select name="kind"><option value="income">Income</option><option value="expense">Expense</option></select><select name="category">${o1(MC)}</select></div><div class="row"><input name="amount" type="number" min="0" step="any" placeholder="Amount (KES)" required><input name="date" type="date" value="${today()}" required></div><input name="description" placeholder="Note, optional"><button class="btn" style="width:100%">Add</button></form>
+    <h3>Transactions</h3>${ts.map(t => `<div class="card"><b>${esc(t.category)}</b> <span class="tag">${t.kind === "income" ? "+" : "−"} ${kes(t.amount)}</span><div class="mut small">${esc(t.tx_date)} ${esc(t.description || "")}</div><button class="alt" data-a="del" data-t="farm_transactions" data-id="${t.id}">Delete</button></div>`).join("") || `<p class="mut">No transactions yet.</p>`}`;
+  } else {
+    const gs = ok(await q("livestock_groups").order("created_at", { ascending: false }));
+    b = `<form data-f="lg"><div class="row"><select name="species">${o2(SP)}</select><input name="label" placeholder="Name (e.g. Layers)" required></div><div class="row"><input name="breed" placeholder="Breed"><input name="count" type="number" min="0" placeholder="Number" required></div><button class="btn" style="width:100%">Add group</button></form>
+    ${gs.length ? `<h3>Record an event</h3><form data-f="le"><select name="group">${gs.map(g => `<option value="${g.id}">${esc(g.label)}</option>`).join("")}</select><div class="row"><select name="type">${o2(EV)}</select><input name="date" type="date" value="${today()}" required></div><input name="qty" type="number" step="any" placeholder="Quantity, optional"><button class="btn" style="width:100%">Save event</button></form>` : ""}
+    <h3>Your animals</h3>${gs.map(g => `<div class="card"><b>${esc(g.label)}</b> <span class="tag">${esc(g.head_count)}</span><div class="mut small">${esc(SP.find(x => x[0] === g.species)?.[1] || g.species)}${g.breed ? " · " + esc(g.breed) : ""}</div><button class="alt" data-a="del" data-t="livestock_groups" data-id="${g.id}">Delete</button></div>`).join("") || `<p class="mut">No animals recorded yet.</p>`}`;
+  }
+  el.innerHTML = `<h3>Farm records</h3><div class="chips">${T.map(([k, l]) => `<a href="#" class="${S.rt === k ? "on" : ""}" data-a="rtab" data-t="${k}">${l}</a>`).join("")}</div>${b}`;
+});
+const DELT = ["harvests", "farm_activities", "farm_transactions", "livestock_groups", "crop_cycles", "farm_plots"];
+Object.assign(A, { rtab: d => { S.rt = d.t; return recView(); },
+  del: guard(async d => { if (!DELT.includes(d.t) || !confirm("Delete this record? This cannot be undone.")) return; ok(await sb.from(d.t).delete().eq("id", d.id)); toast("Deleted."); await recView(); }) });
+const saved = (m, tab) => { toast(m); return recView(); };
+Object.assign(F, {
+  hv: async fd => { ok(await sb.from("harvests").insert({ farm_id: S.farm.id, crop: fd.get("crop").trim(), qty: num(fd.get("qty")), unit: fd.get("unit"), grade: fd.get("grade") || null, storage_location: fd.get("store").trim() || null })); await saved("Harvest saved."); },
+  list: async (fd, f) => { const h = S.hv[f.dataset.id]; if (!h) throw new Error("Harvest not found. Reload and try again.");
+    const p = ok(await sb.from("products").insert({ farm_id: S.farm.id, name: h.crop, category: fd.get("category"), unit: h.unit, price: num(fd.get("price")), quantity_available: h.remaining }).select("id").single());
+    ok(await sb.from("harvests").update({ product_id: p.id }).eq("id", h.id)); await saved("Listed on the marketplace."); },
+  dy: async fd => { ok(await sb.from("farm_activities").insert({ farm_id: S.farm.id, category: fd.get("category"), activity_date: fd.get("date"), description: fd.get("description").trim() || null, cost: num(fd.get("cost")) || 0 })); await saved("Entry added."); },
+  tx: async fd => { ok(await sb.from("farm_transactions").insert({ farm_id: S.farm.id, kind: fd.get("kind"), category: fd.get("category"), amount: num(fd.get("amount")), tx_date: fd.get("date"), description: fd.get("description").trim() || null })); await saved("Saved."); },
+  lg: async fd => { ok(await sb.from("livestock_groups").insert({ farm_id: S.farm.id, species: fd.get("species"), label: fd.get("label").trim(), breed: fd.get("breed").trim() || null, head_count: parseInt(fd.get("count"), 10) })); await saved("Group added."); },
+  le: async fd => { ok(await sb.from("livestock_events").insert({ farm_id: S.farm.id, group_id: fd.get("group"), event_type: fd.get("type"), event_date: fd.get("date"), quantity: num(fd.get("qty")) })); await saved("Event saved."); },
+  adj: async (fd, f) => { const h = S.hv[f.dataset.id], x = num(fd.get("qty")); if (!h || !(x > 0)) throw new Error("Enter a quantity above zero."); if (x > Number(h.remaining)) throw new Error("That is more than the " + h.remaining + " " + h.unit + " left.");
+    const col = fd.get("what") === "lost" ? "qty_lost" : "qty_sold"; ok(await sb.from("harvests").update({ [col]: Number(h[col]) + x }).eq("id", h.id));
+    if (h.product_id) ok(await sb.from("products").update({ quantity_available: Number(h.remaining) - x }).eq("id", h.product_id)); await saved("Stock updated."); }
+});
+// ---- Farmer screens: overview (stats + weather), crops with stage bars, plots
+S.cf = "all"; S.cq = ""; S.cl = []; S.pn = {};
+const SL = { planned: "Planned", growing: "Growing", harvested: "Harvested", abandoned: "Abandoned" };
+const fd8 = d => d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const ln = (k, v) => `<div class="small" style="display:flex;justify-content:space-between;padding:2px 0"><span class="mut">${k}</span><b>${v}</b></div>`;
+const stage = c => { if (c.status === "harvested") return 100; if (c.status === "planned") return 5; const a = Date.parse(c.planting_date), e = Date.parse(c.expected_harvest); if (!a || !e || e <= a) return 40; return Math.max(8, Math.min(95, Math.round((Date.now() - a) / (e - a) * 100))); };
+const bar = c => { const p = stage(c); return `<div style="height:8px;background:#e4ece6;border-radius:6px;margin:8px 0"><div style="width:${p}%;height:8px;background:#0f5a2e;border-radius:6px"></div></div><div class="small mut">${SL[c.status] || c.status} · ${p}%</div>`; };
+function cropCards() {
+  const k = (S.cq || "").toLowerCase();
+  const l = S.cl.filter(c => (S.cf === "all" || c.status === S.cf) && (c.crop + " " + (c.variety || "") + " " + (S.pn[c.plot_id]?.name || "")).toLowerCase().includes(k));
+  return l.map(c => { const p = S.pn[c.plot_id];
+    return `<div class="card"><span class="tag">${SL[c.status] || c.status}</span> <b>${esc(c.crop)}</b>${ln("Variety", esc(c.variety || "—"))}${ln("Location", esc(p?.name || "—"))}${ln("Area", p?.size_acres ? esc(p.size_acres) + " acres" : "—")}${ln("Planted", fd8(c.planting_date))}${ln("Expected harvest", fd8(c.expected_harvest))}${c.notes ? `<div class="small mut">${esc(c.notes)}</div>` : ""}${bar(c)}
+    ${c.status !== "growing" ? `<button class="alt" data-a="cs" data-id="${c.id}" data-s="growing">Mark growing</button> ` : ""}${c.status !== "harvested" ? `<button class="alt" data-a="cs" data-id="${c.id}" data-s="harvested">Mark harvested</button> ` : ""}<button class="alt" data-a="del" data-t="crop_cycles" data-id="${c.id}">Delete</button></div>`; }).join("") || `<p class="mut">No crops match. Add one above.</p>`;
+}
+async function weatherCard(f) {
+  const wrap = h => `<div style="background:linear-gradient(135deg,#0f5a2e,#1d7a44);color:#fff;border-radius:18px;padding:16px;margin:12px 0">${h}</div>`;
+  if (f.public_lat == null || f.public_lng == null) return wrap(`<b>Weather</b><div class="small">Set your farm location in the My farm tab to see the forecast.</div>`);
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${f.public_lat}&longitude=${f.public_lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=precipitation_probability_max&forecast_days=3&timezone=auto`, { signal: c.signal }); clearTimeout(t);
+    if (!r.ok) throw new Error("bad response");
+    const w = await r.json(), rain = w.daily.precipitation_probability_max;
+    return wrap(`<div style="display:flex;justify-content:space-between"><div><div style="font-size:34px;font-weight:700">${Math.round(w.current.temperature_2m)}°C</div><div class="small">Humidity ${w.current.relative_humidity_2m}% · Wind ${Math.round(w.current.wind_speed_10m)} km/h</div></div><div style="text-align:right"><div class="small">Rain chance</div><b>Today ${rain[0]}%</b><div class="small">Tomorrow ${rain[1]}%</div></div></div>${Math.max(rain[0], rain[1]) >= 70 ? `<div class="small" style="margin-top:8px">Heavy rain is likely soon. Consider delaying spraying and fertiliser.</div>` : ""}<div class="small" style="opacity:.75;margin-top:8px">Open-Meteo forecast, updated ${esc(w.current.time.slice(11))}. A forecast, not a guarantee.</div>`);
+  } catch { return wrap(`<b>Weather</b><div class="small">The forecast is unavailable right now.</div>`); }
+}
+document.addEventListener("input", e => { if (e.target.id === "cq") { S.cq = e.target.value; const l = $("#crop-list"); if (l) l.innerHTML = cropCards(); } });
+Object.assign(A, { cf: d => { S.cf = d.s; return recView(); },
+  cs: guard(async d => { const o = { status: d.s }; if (d.s === "harvested") o.actual_harvest = today(); ok(await sb.from("crop_cycles").update(o).eq("id", d.id)); toast("Updated."); await recView(); }) });
+Object.assign(F, {
+  cc: async fd => { const pd = fd.get("planted") || null; ok(await sb.from("crop_cycles").insert({ farm_id: S.farm.id, plot_id: fd.get("plot") || null, crop: fd.get("crop").trim(), variety: fd.get("variety").trim() || null, planting_date: pd, expected_harvest: fd.get("expected") || null, notes: fd.get("notes").trim() || null, status: pd && pd <= today() ? "growing" : "planned" })); await saved("Crop added."); },
+  pl: async fd => { ok(await sb.from("farm_plots").insert({ farm_id: S.farm.id, name: fd.get("name").trim(), size_acres: num(fd.get("acres")), soil_type: fd.get("soil").trim() || null, irrigated: fd.get("irr") === "on" })); await saved("Plot added."); }
+});
+document.addEventListener("focusout", e => { if (["email", "password", "confirm"].includes(e.target.name) && e.target.closest("form[data-f=in],form[data-f=up]")) check(e.target); });
+document.addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, b = f.querySelector("button:not([type=button])");
+  if (["in", "up"].includes(f.dataset.f) && ![...f.querySelectorAll("[name=email],[name=password],[name=confirm]")].map(check).every(Boolean)) return;
+  if (f.dataset.f === "up" && !f.terms.checked) return toast("Please agree to the Terms and Privacy Policy.");
+  const t = b?.textContent; if (b) { b.disabled = true; b.textContent = "Please wait…"; }
+  await guard(F[f.dataset.f])(new FormData(f), f);
+  if (b && b.isConnected) { b.disabled = false; b.textContent = t; }
+});
+
+// ---- Start-up
+async function start(u) {
+  S.u = u; if (!u) return authView("in");
+  if (localStorage.getItem("mv_rem") === "0" && !sessionStorage.getItem("mv_alive")) { await sb.auth.signOut(); return; }
+  S.p = ok(await sb.from("profiles").select("*").eq("id", u.id).single());
+  if (S.p.role === "farmer") S.farm = ok(await sb.from("farms").select("*").eq("owner_id", u.id).limit(1).maybeSingle());
+  shell();
+}
+sb.auth.onAuthStateChange((ev, ses) => {
+  if (ev === "PASSWORD_RECOVERY") setTimeout(() => { const p = prompt("Choose a new password (6+ characters)"); if (p) sb.auth.updateUser({ password: p }).then(r => toast(r.error ? r.error.message : "Password changed.")); }, 0);
+  const id = ses?.user?.id || null; if (id === S.uid) return; S.uid = id;
+  setTimeout(async () => { try { await start(ses?.user || null); } catch (x) { console.error(x); bootFail(x); } }, 0);
+});
+function bootFail(x) {
+  hideSplash(); $("#app").innerHTML = `<div style="padding:60px 24px;text-align:center;color:#fff"><h3>We couldn’t load your account</h3><p style="opacity:.8;margin:10px 0 20px">${esc(x?.message || x || "Unknown error")}</p><button class="btn" id="bf-retry">Try again</button> <button class="alt" id="bf-out">Log out</button></div>`;
+  $("#bf-retry").onclick = () => location.reload();
+  $("#bf-out").onclick = async () => { try { await sb.auth.signOut(); } catch {} Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k)); location.reload(); };
+}
+setTimeout(() => { if ($("#splash") && !$("#splash").classList.contains("off")) bootFail("Taking too long to start. Check your internet connection."); }, 12000);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
